@@ -60,3 +60,27 @@ test('learning text and button colors meet 4.5:1 in both themes and hover backgr
     }
   }
 });
+
+test('a failed backup never hides behind a pending import or leaks its link', async () => {
+  const elements = {};
+  let fail = true;
+  const make = () => ({
+    set id(name) { elements[name] = this; },
+    append() {}, setAttribute() {}, addEventListener(name, fn) { this[name] = fn; },
+    click() { if (fail) throw new Error('blocked'); },
+    remove() { elements.removed = true; }
+  });
+  const document = { createElement: make, getElementById: make, body: make(), addEventListener() {} };
+  const m = { document, intuitionData: [1], t: key => key, Blob, URL: { createObjectURL: () => 'blob:mock' }, setTimeout() {},
+    InfoLearning: { parseRecords: () => ({ records: [2] }), serializeRecords: () => ({ text: '{}' }) } };
+  require('node:vm').runInNewContext(read('records-ui.js'), m);
+  elements['import-json'].files = [{ text: async () => 'sample' }];
+  await elements['import-json'].change();
+  elements['export-json'].click();
+  assert.ok(elements.removed);
+  assert.equal(elements['import-status'].textContent, 'recordPreview recordSaveError');
+  fail = false;
+  elements['export-json'].click();
+  assert.equal(elements['import-status'].textContent, 'recordPreview recordSaved');
+  assert.deepEqual(m.intuitionData, [1]);
+});
