@@ -23,27 +23,32 @@
   const help = document.createElement('p'); help.className = 'note';
   root.append(actions, fileLabel, file, status, confirmation, help);
   let pending = null, generation = 0, message = '', args = {}, reading = false;
+  let saveMessage = '';
   function render() {
     csv.textContent = t('saveCsv'); json.textContent = t('saveJson'); fileLabel.textContent = t('loadJson');
     apply.textContent = t('applyImport'); cancel.textContent = t('cancelImport'); help.textContent = t('recordHelp');
     confirmation.hidden = !pending && !reading; apply.hidden = !pending;
-    status.textContent = pending ? t('recordPreview', { n: pending.length, current: intuitionData.length }) :
+    const importMessage = pending ? t('recordPreview', { n: pending.length, current: intuitionData.length }) :
       message ? t(message, args) : '';
+    status.textContent = [importMessage, saveMessage && t(saveMessage)].filter(Boolean).join(' ');
   }
   function reset() {
-    generation++; pending = null; reading = false; file.value = ''; message = ''; args = {}; render();
+    generation++; pending = null; reading = false; file.value = ''; message = ''; saveMessage = ''; args = {}; render();
   }
   function download(format) {
-    const result = format === 'csv' ? L.csvRecords(intuitionData) : L.serializeRecords(intuitionData);
-    if (result.error) { message = result.error; render(); return; }
-    let url;
+    let url, link;
     try {
+      const result = format === 'csv' ? L.csvRecords(intuitionData) : L.serializeRecords(intuitionData);
+      if (result.error) { saveMessage = result.error; render(); return; }
       url = URL.createObjectURL(new Blob([result.text], { type: 'application/octet-stream' }));
-      const link = document.createElement('a'); link.href = url;
-      link.download = `infoquantity-records.${format}`; document.body.append(link); link.click(); link.remove();
-      message = 'recordSaved';
-    } catch { message = 'recordSaveError'; }
-    finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      link = document.createElement('a'); link.href = url;
+      link.download = `infoquantity-records.${format}`; document.body.append(link); link.click();
+      saveMessage = 'recordSaved';
+    } catch { saveMessage = 'recordSaveError'; }
+    finally {
+      link?.remove();
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
     render();
   }
   csv.addEventListener('click', () => download('csv'));
